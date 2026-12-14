@@ -1,6 +1,7 @@
 // Collision detection utilities
 
 import { Rectangle, Vector2D, Platform, Hazard, PushableObject, Player } from '../types/game';
+import { exposedSpike } from '../game/spikes';
 
 export function rectIntersect(a: Rectangle, b: Rectangle): boolean {
   return (
@@ -63,12 +64,13 @@ export function checkPlatformCollision(
   const minOverlapX = Math.min(overlapLeft, overlapRight);
   const minOverlapY = Math.min(overlapTop, overlapBottom);
 
-  // For one-way platforms, only collide from above
+  // A descending foot crossing a ledge is a landing even when the last
+  // tick travelled farther down than sideways into the platform.
+  const feet = prevPosition.y + player.height;
+  if (player.velocity.y >= 0 && feet <= platform.y + (platform.type === 'one-way' ? 5 : 0)) {
+    return { collides: true, direction: 'top', overlap: overlapTop, entity: platform };
+  }
   if (platform.type === 'one-way') {
-    const wasAbove = prevPosition.y + player.height <= platform.y + 5;
-    if (wasAbove && player.velocity.y >= 0) {
-      return { collides: true, direction: 'top', overlap: overlapTop, entity: platform };
-    }
     return { collides: false, direction: null, overlap: 0, entity: null };
   }
 
@@ -92,6 +94,21 @@ export function checkHazardCollision(player: Player, hazard: Hazard): boolean {
   if (!hazard.isActive) return false;
 
   const playerRect = getPlayerRect(player);
+  if (hazard.type === 'spike') {
+    if (!rectIntersect(playerRect, hazard)) return false;
+    // The movement box leaves room for the swinging arms and scarf.
+    // Check the boots against the highest point of each overlapping slope.
+    const left = playerRect.x + playerRect.width * .28;
+    const right = playerRect.x + playerRect.width * .72;
+    const soles = playerRect.y + playerRect.height - 2;
+    return hazard.points.some(point => {
+      const tip = exposedSpike(hazard, point);
+      if (!tip || right <= tip.left || left >= tip.right) return false;
+      const x = clamp(tip.x, left, right);
+      const fraction = x < tip.x ? (x - tip.left) / (tip.x - tip.left) : (tip.right - x) / (tip.right - tip.x);
+      return soles >= tip.base - fraction * (tip.base - tip.y);
+    });
+  }
   const hazardRect: Rectangle = {
     x: hazard.x,
     y: hazard.y,

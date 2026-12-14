@@ -1,4 +1,4 @@
-// Core game types for Limbo-style game
+import type { Pool } from '../game/water';
 
 export interface Vector2D {
   x: number;
@@ -20,12 +20,21 @@ export interface Player {
   isGrounded: boolean;
   isJumping: boolean;
   isDead: boolean;
+  inWater: boolean;
+  spikeHit?: SpikeBed['material'];
   isGrabbing: boolean;
   isOnRope: boolean;
   attachedRopeId: string | null;
   ropeGrabCooldown: number;
   facingRight: boolean;
   animationState: PlayerAnimationState;
+  jumpGrace: number;
+  jumpBuffer: number;
+  jumpHeld: boolean;
+  stride: number;
+  landingTime: number;
+  landingSpeed: number;
+  deathTime: number;
 }
 
 export type PlayerAnimationState =
@@ -46,6 +55,7 @@ export interface Platform {
   width: number;
   height: number;
   type: 'solid' | 'one-way' | 'moving' | 'crumbling';
+  crumbleAge?: number;
   movingConfig?: {
     startX: number;
     endX: number;
@@ -56,16 +66,30 @@ export interface Platform {
   };
 }
 
-export interface Hazard {
+interface HazardBase extends Rectangle {
   id: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  type: 'spike' | 'saw' | 'water' | 'bearTrap' | 'crusher';
   isActive: boolean;
   animationPhase?: number;
 }
+
+export interface SpikePoint {
+  x: number;
+  tipX: number;
+  height: number;
+  halfWidth: number;
+  pressedAt?: number;
+}
+
+export interface SpikeBed extends HazardBase {
+  type: 'spike';
+  material: 'thorn' | 'steel';
+  points: SpikePoint[];
+  cycling: boolean;
+  lift: number;
+  warning: number;
+}
+
+export type Hazard = SpikeBed | (HazardBase & { type: 'saw' | 'water' | 'bearTrap' | 'crusher' });
 
 export interface PushableObject {
   id: string;
@@ -108,6 +132,7 @@ export interface Checkpoint {
 }
 
 export interface LevelData {
+  theme: 'forest' | 'factory' | 'viaduct';
   id: string;
   name: string;
   width: number;
@@ -131,13 +156,15 @@ export interface AmbientEffect {
 
 export interface GameState {
   isPlaying: boolean;
+  elapsed: number;
   isPaused: boolean;
   currentLevel: number;
   player: Player;
   camera: Camera;
   lastCheckpoint: Vector2D | null;
   deathCount: number;
-  levelData: LevelData | null;
+  levelData: LevelData;
+  pools: Pool[];
 }
 
 export interface Camera {
@@ -158,6 +185,5 @@ export interface GameConfig {
   gravity: number;
   playerSpeed: number;
   playerJumpForce: number;
-  friction: number;
   maxFallSpeed: number;
 }

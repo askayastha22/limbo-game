@@ -1,9 +1,11 @@
 // Level 1 - The Forest (Tutorial level introducing basic mechanics)
 
+import { spikeBed } from '../game/spikes';
 import { LevelData } from '../types/game';
 
 export const level1: LevelData = {
   id: 'level-1',
+  theme: 'forest',
   name: 'The Dark Forest',
   width: 4000,
   height: 720,
@@ -55,7 +57,7 @@ export const level1: LevelData = {
     { id: 'plat-9', x: 3000, y: 380, width: 100, height: 20, type: 'one-way' },
 
     // Platform to reach rope
-    { id: 'rope-plat', x: 1720, y: 480, width: 80, height: 20, type: 'solid' },
+    { id: 'rope-plat', x: 1720, y: 500, width: 80, height: 20, type: 'one-way' },
 
     // Final section platforms
     { id: 'plat-10', x: 3500, y: 500, width: 100, height: 20, type: 'solid' },
@@ -68,8 +70,8 @@ export const level1: LevelData = {
     { id: 'water-1', x: 800, y: 650, width: 100, height: 70, type: 'water', isActive: true },
 
     // Spikes
-    { id: 'spike-1', x: 1200, y: 600, width: 80, height: 20, type: 'spike', isActive: true },
-    { id: 'spike-2', x: 1700, y: 600, width: 100, height: 20, type: 'spike', isActive: true },
+    spikeBed('spike-1', 1200, 620, 80, 'thorn'),
+    spikeBed('spike-2', 1700, 620, 100, 'thorn'),
 
     // Bear trap
     { id: 'trap-1', x: 1500, y: 595, width: 40, height: 25, type: 'bearTrap', isActive: true },
@@ -87,8 +89,8 @@ export const level1: LevelData = {
     },
 
     // More spikes in later section
-    { id: 'spike-3', x: 3100, y: 600, width: 60, height: 20, type: 'spike', isActive: true },
-    { id: 'spike-4', x: 3200, y: 600, width: 60, height: 20, type: 'spike', isActive: true },
+    spikeBed('spike-3', 3100, 620, 60, 'thorn'),
+    spikeBed('spike-4', 3200, 620, 60, 'thorn'),
   ],
 
   pushableObjects: [

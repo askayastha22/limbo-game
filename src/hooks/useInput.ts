@@ -1,58 +1,40 @@
-// Custom hook for handling keyboard input
-
-import { useState, useEffect, useCallback } from 'react';
-import { InputState } from '../types/game';
+import { useEffect, useRef } from 'react';
+import type { InputState } from '../types/game';
 import { KEY_BINDINGS } from '../game/constants';
 
-export function useInput(): InputState {
-  const [inputState, setInputState] = useState<InputState>({
-    left: false,
-    right: false,
-    jump: false,
-    action: false,
-  });
-
-  const isKeyMatching = useCallback((code: string, keys: string[]): boolean => {
-    return keys.includes(code);
-  }, []);
-
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    // Prevent default for game keys
-    if (
-      KEY_BINDINGS.left.includes(e.code) ||
-      KEY_BINDINGS.right.includes(e.code) ||
-      KEY_BINDINGS.jump.includes(e.code) ||
-      KEY_BINDINGS.action.includes(e.code)
-    ) {
-      e.preventDefault();
-    }
-
-    setInputState((prev) => ({
-      left: isKeyMatching(e.code, KEY_BINDINGS.left) ? true : prev.left,
-      right: isKeyMatching(e.code, KEY_BINDINGS.right) ? true : prev.right,
-      jump: isKeyMatching(e.code, KEY_BINDINGS.jump) ? true : prev.jump,
-      action: isKeyMatching(e.code, KEY_BINDINGS.action) ? true : prev.action,
-    }));
-  }, [isKeyMatching]);
-
-  const handleKeyUp = useCallback((e: KeyboardEvent) => {
-    setInputState((prev) => ({
-      left: isKeyMatching(e.code, KEY_BINDINGS.left) ? false : prev.left,
-      right: isKeyMatching(e.code, KEY_BINDINGS.right) ? false : prev.right,
-      jump: isKeyMatching(e.code, KEY_BINDINGS.jump) ? false : prev.jump,
-      action: isKeyMatching(e.code, KEY_BINDINGS.action) ? false : prev.action,
-    }));
-  }, [isKeyMatching]);
-
+export function useInput(active: boolean) {
+  const pressed = useRef(new Set<string>());
   useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
+    const keys = pressed.current;
+    if (!active) return;
+    const controls = Object.values(KEY_BINDINGS).flat();
+    const down = (event: KeyboardEvent) => {
+      if (!controls.includes(event.code) || event.metaKey || event.ctrlKey) return;
+      event.preventDefault();
+      if (!event.repeat) keys.add(event.code);
     };
-  }, [handleKeyDown, handleKeyUp]);
+    const up = (event: KeyboardEvent) => keys.delete(event.code);
+    const reset = () => keys.clear();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', reset);
+    return () => {
+      reset();
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', reset);
+    };
+  }, [active]);
 
-  return inputState;
+  function read(): InputState {
+    const held = (key: keyof InputState) => KEY_BINDINGS[key].some(k => pressed.current.has(k));
+    return { left: held('left'), right: held('right'), jump: held('jump'), action: held('action') };
+  }
+
+  function touch(key: keyof InputState, down: boolean) {
+    const code = KEY_BINDINGS[key][0];
+    if (down) pressed.current.add(code);
+    else pressed.current.delete(code);
+  }
+  return { read, touch };
 }

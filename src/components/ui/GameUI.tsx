@@ -1,159 +1,146 @@
-// Game UI components (start screen, pause menu, HUD, death screen)
-
-import React, { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { levels } from '../../levels';
+import { Clearing } from './Clearing';
+import { Wordmark } from './Wordmark';
 import './GameUI.css';
 
-interface GameUIProps {
-  type: 'start' | 'pause' | 'death' | 'hud';
-  onStart?: () => void;
-  onResume?: () => void;
-  onRestart?: () => void;
-  deathCount: number;
-  currentLevel?: number;
-  levelName?: string;
-}
-
-export const GameUI: React.FC<GameUIProps> = ({
-  type,
-  onStart,
-  onResume,
-  onRestart,
-  deathCount,
-  currentLevel,
-  levelName,
-}) => {
-  if (type === 'start') {
-    return <StartScreen onStart={onStart!} />;
-  }
-
-  if (type === 'pause') {
-    return <PauseMenu onResume={onResume!} onRestart={onRestart!} deathCount={deathCount} />;
-  }
-
-  if (type === 'death') {
-    return <DeathScreen onRestart={onRestart!} deathCount={deathCount} />;
-  }
-
-  return <HUD deathCount={deathCount} currentLevel={currentLevel!} levelName={levelName!} />;
-};
-
-const StartScreen: React.FC<{ onStart: () => void }> = ({ onStart }) => {
-  return (
-    <div className="ui-overlay start-screen">
-      <div className="start-content">
-        <h1 className="game-title">SHADOW</h1>
-        <p className="game-subtitle">A journey through darkness</p>
-
-        <div className="start-instructions">
-          <p>In the shadows, a boy awakens...</p>
-          <p>searching for answers in the dark.</p>
-        </div>
-
-        <button className="start-button" onClick={onStart}>
-          BEGIN
-        </button>
-
-        <div className="controls-hint">
-          <h3>Controls</h3>
-          <div className="control-row">
-            <span className="key">A/D or Arrow Keys</span>
-            <span className="action">Move</span>
-          </div>
-          <div className="control-row">
-            <span className="key">W/Space</span>
-            <span className="action">Jump</span>
-          </div>
-          <div className="control-row">
-            <span className="key">E/Shift</span>
-            <span className="action">Grab/Interact</span>
-          </div>
-          <div className="control-row">
-            <span className="key">Esc</span>
-            <span className="action">Pause</span>
-          </div>
-        </div>
-
-        <p className="credit">Inspired by Playdead's LIMBO</p>
-      </div>
-    </div>
-  );
-};
-
-const PauseMenu: React.FC<{
+interface MenuProps {
+  mode: 'start' | 'pause' | 'death' | 'complete';
+  chapter: number;
+  deaths: number;
+  muted: boolean;
+  onMute: () => void;
+  onPlay: (chapter: number) => void;
   onResume: () => void;
   onRestart: () => void;
-  deathCount: number;
-}> = ({ onResume, onRestart, deathCount }) => {
-  return (
-    <div className="ui-overlay pause-screen">
-      <div className="pause-content">
-        <h2>PAUSED</h2>
+  onHome: () => void;
+}
 
-        <div className="pause-stats">
-          <p>Deaths: {deathCount}</p>
-        </div>
-
-        <div className="pause-buttons">
-          <button className="menu-button" onClick={onResume}>
-            Resume
-          </button>
-          <button className="menu-button" onClick={onRestart}>
-            Restart Level
-          </button>
-        </div>
-
-        <p className="pause-hint">Press ESC to resume</p>
-      </div>
-    </div>
-  );
-};
-
-const DeathScreen: React.FC<{
-  onRestart: () => void;
-  deathCount: number;
-}> = ({ onRestart, deathCount }) => {
-  const [showUI, setShowUI] = useState(false);
-
-  // Delay showing the death UI so ragdoll animation can be seen
+function Utilities({ muted, onMute }: Pick<MenuProps, 'muted' | 'onMute'>) {
+  const [full, setFull] = useState(!!document.fullscreenElement);
   useEffect(() => {
-    const timer = setTimeout(() => setShowUI(true), 1500);
-    return () => clearTimeout(timer);
+    const change = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
   }, []);
-
+  const sound = muted ? 'Enable sound' : 'Mute sound';
+  const screen = full ? 'Exit fullscreen' : 'Enter fullscreen';
   return (
-    <div className={`ui-overlay death-screen ${showUI ? 'visible' : 'hidden'}`}>
-      <div className="death-content">
-        <div className="death-text">
-          <p>Death is just another lesson...</p>
-        </div>
-
-        <p className="death-count">Deaths: {deathCount}</p>
-
-        <button className="restart-button" onClick={onRestart}>
-          Try Again
+    <div className="utilities">
+      <button aria-label={sound} title={sound} onClick={onMute}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z" />
+          <path d={muted ? 'M16 10l5 5m0-5-5 5' : 'M15.5 8.5q3.5 3.5 0 7M18.5 5.5q6.5 6.5 0 13'} />
+        </svg>
+      </button>
+      {document.fullscreenEnabled && (
+        <button aria-label={screen} title={screen}
+          onClick={() => full ? document.exitFullscreen() : document.documentElement.requestFullscreen()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={full ? 'M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5' : 'M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4'} />
+          </svg>
         </button>
-
-        <p className="death-hint">Press R to restart</p>
-      </div>
+      )}
     </div>
   );
-};
+}
 
-const HUD: React.FC<{
-  deathCount: number;
-  currentLevel: number;
-  levelName: string;
-}> = ({ deathCount, currentLevel, levelName }) => {
+const keymap = [
+  ['Move', 'A / D', '← / →'], ['Jump', 'W / ↑', 'Space'],
+  ['Grab / interact', 'E', 'Shift'], ['Pause', 'Esc'], ['Retry after death', 'R'],
+];
+
+const touchMap = [
+  ['Move', '← / →'], ['Jump', '↑'], ['Grab / interact', 'Grab'],
+  ['Pause', 'Ⅱ'], ['Retry after death', 'Retry'],
+];
+
+function Controls() {
+  const bindings = window.matchMedia('(pointer: coarse)').matches ? touchMap : keymap;
   return (
-    <div className="hud">
-      <div className="hud-top-left">
-        <span className="level-indicator">
-          Chapter {currentLevel}: {levelName}
-        </span>
-      </div>
-      <div className="hud-top-right">
-        <span className="death-counter">Deaths: {deathCount}</span>
-      </div>
+    <div className="controls">
+      {bindings.map(([name, ...keys]) => (
+        <div key={name}><span>{name}</span>{keys.map(key => <kbd key={key}>{key}</kbd>)}</div>
+      ))}
     </div>
   );
-};
+}
+
+export function GameUI(props: MenuProps) {
+  const { mode, chapter, deaths, onPlay, onResume, onRestart, onHome } = props;
+  const [panel, setPanel] = useState<'main' | 'chapters' | 'controls'>('main');
+  const [active, setActive] = useState(0);
+  const nav = useRef<HTMLElement>(null);
+  const main = panel === 'main';
+  const title = mode === 'start' && main;
+  const inWoods = mode === 'start' || mode === 'complete';
+  const open = (name: typeof panel) => {
+    setActive(0);
+    setPanel(name);
+  };
+  const controls = { label: 'Controls', action: () => open('controls') };
+  const home = { label: 'Main menu', action: onHome };
+  const retry = { label: 'Retry', action: onRestart };
+  const entries = {
+    start: [
+      { label: 'Begin', action: () => onPlay(0) },
+      { label: 'Chapters', action: () => open('chapters') }, controls,
+    ],
+    pause: [{ label: 'Resume', action: onResume }, { label: 'Restart checkpoint', action: onRestart }, controls, home],
+    death: [retry, home],
+    complete: [home, { label: 'Play again', action: () => onPlay(0) }],
+  };
+  const items = main ? entries[mode] : [
+    ...(panel === 'chapters' ? levels.map((level, i) => ({
+      label: level.name, action: () => onPlay(i),
+    })) : []),
+    { label: 'Back', action: () => open('main') },
+  ];
+  const heading = main ? { start: 'Shadow', pause: 'Paused', death: 'Lost', complete: 'The End' }[mode] : panel;
+
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        const next = (active + (e.code === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        nav.current?.querySelectorAll('button')[next]?.focus();
+      } else if ((e.code === 'Enter' || e.code === 'Space') && (!(e.target instanceof HTMLButtonElement) || nav.current?.contains(e.target))) {
+        e.preventDefault();
+        if (!e.repeat) items[active].action();
+      } else if (!e.repeat && e.code === 'Escape') {
+        if (!main) open('main');
+        else if (mode === 'pause') onResume();
+      } else if (!e.repeat && mode === 'death' && e.code === 'KeyR') onRestart();
+    }
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  });
+
+  return (
+    <main className={`menu ${mode} ${main ? '' : 'submenu'}`}>
+      {inWoods && <Clearing />}
+      <section className="choices" key={panel}>
+        {title ? <Wordmark /> : <h2>{heading}</h2>}
+        {!inWoods && main && <p className="stats">{levels[chapter].name} &nbsp; / &nbsp; {deaths} {deaths === 1 ? 'death' : 'deaths'}</p>}
+        {panel === 'controls' && <Controls />}
+        <nav ref={nav} aria-label={heading}>
+          {items.map((item, i) => (
+            <button key={item.label} className={active === i ? 'current' : ''}
+              onPointerEnter={() => setActive(i)} onFocus={() => setActive(i)} onClick={item.action}>
+              {panel === 'chapters' && i < levels.length && <small>0{i + 1}</small>}
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </section>
+      <footer>
+        <div className="hints">
+          <span><kbd>↑</kbd><kbd>↓</kbd>Navigate</span>
+          <span><kbd>Enter</kbd>Select</span>
+        </div>
+        <Utilities muted={props.muted} onMute={props.onMute} />
+      </footer>
+    </main>
+  );
+}

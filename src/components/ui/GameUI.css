@@ -1,312 +1,175 @@
-/* Game UI Styles - Limbo-inspired dark aesthetic */
-
-.ui-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
+.menu {
+  --indent: 11vw;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #030303;
+  text-transform: uppercase;
+}
+.menu.pause, .menu.death {
+  background: linear-gradient(105deg, #000e, #0006 85%);
+  backdrop-filter: blur(5px) grayscale(1);
+  animation: emerge .24s ease-out;
+}
+.menu.death { animation: emerge .8s .65s both; }
+.menu.submenu::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,#0009, transparent 83%);
+  pointer-events: none;
+}
+.choices {
+  position: absolute;
+  z-index: 1;
+  left: var(--indent);
+  top: 48%;
+  transform: translateY(-50%);
+  animation: emerge .45s ease-out;
+}
+.choices h1 { width: min(40vw, 79vh); margin-left: -.35vw; }
+.choices h1 canvas {
   width: 100%;
-  height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 100;
+  height: auto;
+  filter: drop-shadow(0 0 9px #fff2);
 }
-
-/* Start Screen */
-.start-screen {
-  background: linear-gradient(
-    180deg,
-    #0a0a0a 0%,
-    #1a1a1a 50%,
-    #0a0a0a 100%
-  );
-  animation: fadeIn 1s ease-out;
+.choices h2 {
+  font-size: min(5vw, 8vh);
+  letter-spacing: .21em;
+  font-weight: 650;
+  text-shadow: 0 0 18px #fff3;
 }
-
-.start-content {
-  text-align: center;
-  color: #e0e0e0;
-  max-width: 600px;
-  padding: 40px;
-}
-
-.game-title {
-  font-family: 'Georgia', serif;
-  font-size: 5rem;
-  font-weight: 100;
-  letter-spacing: 2rem;
-  margin-bottom: 0;
-  color: #ffffff;
-  text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
-  animation: titleGlow 3s ease-in-out infinite;
-}
-
-.game-subtitle {
-  font-family: 'Georgia', serif;
-  font-size: 1.2rem;
-  font-weight: 300;
-  letter-spacing: 0.5rem;
-  color: #888;
-  margin-top: 10px;
-  margin-bottom: 40px;
-}
-
-.start-instructions {
-  margin: 40px 0;
-  font-size: 1rem;
-  line-height: 2;
-  color: #666;
-  font-style: italic;
-}
-
-.start-button {
-  background: transparent;
-  border: 1px solid #444;
-  color: #e0e0e0;
-  font-family: 'Georgia', serif;
-  font-size: 1.2rem;
-  letter-spacing: 0.5rem;
-  padding: 15px 60px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  margin-bottom: 40px;
-}
-
-.start-button:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: #888;
-  text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
-}
-
-.controls-hint {
-  margin-top: 40px;
-  padding: 20px;
-  border: 1px solid #333;
-  background: rgba(0, 0, 0, 0.3);
-}
-
-.controls-hint h3 {
-  font-family: 'Georgia', serif;
-  font-size: 0.9rem;
-  letter-spacing: 0.3rem;
-  color: #888;
-  margin-bottom: 15px;
-}
-
-.control-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 20px;
-  border-bottom: 1px solid #222;
-}
-
-.control-row:last-child {
-  border-bottom: none;
-}
-
-.key {
-  color: #aaa;
-  font-family: monospace;
-  font-size: 0.85rem;
-}
-
-.action {
-  color: #666;
-  font-size: 0.85rem;
-}
-
-.credit {
-  margin-top: 40px;
-  font-size: 0.75rem;
-  color: #444;
-  letter-spacing: 0.1rem;
-}
-
-/* Pause Screen */
-.pause-screen {
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(5px);
-}
-
-.pause-content {
-  text-align: center;
-  color: #e0e0e0;
-}
-
-.pause-content h2 {
-  font-family: 'Georgia', serif;
-  font-size: 3rem;
-  font-weight: 100;
-  letter-spacing: 1rem;
-  margin-bottom: 30px;
-}
-
-.pause-stats {
-  margin: 30px 0;
-  color: #888;
-}
-
-.pause-buttons {
+.choices nav {
+  margin-top: clamp(25px, 6.4vh, 90px);
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  align-items: center;
+  align-items: flex-start;
 }
-
-.menu-button {
-  background: transparent;
-  border: 1px solid #444;
-  color: #e0e0e0;
-  font-family: 'Georgia', serif;
-  font-size: 1rem;
-  letter-spacing: 0.3rem;
-  padding: 12px 40px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  width: 200px;
+.choices nav button {
+  position: relative;
+  min-height: clamp(42px, 6.6vh, 88px);
+  font-size: clamp(15px, min(1.4vw, 2.5vh), 29px);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: .28em;
+  color: #b4b4b1;
+  text-align: left;
+  text-shadow: 0 1px 5px #000;
+  transition: color .2s, text-shadow .25s;
 }
-
-.menu-button:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: #888;
-}
-
-.pause-hint {
-  margin-top: 30px;
-  font-size: 0.8rem;
-  color: #555;
-}
-
-/* Death Screen */
-.death-screen {
-  background: rgba(10, 0, 0, 0.9);
-  transition: opacity 0.5s ease-out;
-}
-
-.death-screen.hidden {
+.choices nav button::before {
+  position: absolute;
+  content: "";
+  width: .43em;
+  height: .43em;
+  left: -1.65em;
+  transform: rotate(45deg) scale(.25);
+  background: #fff;
+  box-shadow: 0 0 8px 2px #fffb, 0 0 19px 4px #fff5;
   opacity: 0;
-  pointer-events: none;
+  transition: opacity .16s, transform .2s;
 }
-
-.death-screen.visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.death-content {
-  text-align: center;
-  color: #e0e0e0;
-}
-
-.death-text {
-  font-family: 'Georgia', serif;
-  font-size: 1.5rem;
-  font-style: italic;
-  color: #888;
-  margin-bottom: 30px;
-}
-
-.death-count {
-  font-size: 1rem;
-  color: #666;
-  margin-bottom: 30px;
-}
-
-.restart-button {
-  background: transparent;
-  border: 1px solid #553333;
-  color: #cc8888;
-  font-family: 'Georgia', serif;
-  font-size: 1rem;
-  letter-spacing: 0.3rem;
-  padding: 12px 40px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.restart-button:hover {
-  background: rgba(100, 50, 50, 0.2);
-  border-color: #884444;
-}
-
-.death-hint {
-  margin-top: 20px;
-  font-size: 0.8rem;
-  color: #553333;
-}
-
-/* HUD */
-.hud {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 20px 30px;
+.choices nav .current { color: white; text-shadow: 0 0 10px #fff8, 0 0 22px #fff5; }
+.choices nav .current::before { opacity: 1; transform: rotate(45deg); }
+.choices nav button:focus-visible { outline: none; }
+.choices small { font-size: .65em; margin-right: 1.5em; color: #aaa; }
+.stats, .hints { font-size: clamp(10px, .77vw, 15px); letter-spacing: .18em; color: #aeaeae; }
+.stats { margin-top: 2vh; font-size: clamp(11px,.94vw,17px); }
+.controls { margin-top: 4vh; font-size: clamp(12px, 1vw, 18px); letter-spacing: .11em; }
+.controls > div { display: flex; gap: 8px; align-items: center; min-height: max(34px, 5.5vh); }
+.controls span { flex: 1; margin-right: 3vw; }
+footer {
+  position: absolute;
+  z-index: 1;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  bottom: max(3.4vh, env(safe-area-inset-bottom));
+  left: 4vw;
+  right: 3.5vw;
+}
+.hints, .hints span, .utilities { display: flex; align-items: center; }
+.hints { gap: 2.3em; font-weight: 500; color: #aaa; }
+kbd {
+  font: inherit;
+  display: inline-grid;
+  place-items: center;
+  height: 2.1em;
+  min-width: 2.1em;
+  border: 1px solid #ffffff57;
+  border-radius: 3px;
+  padding: 0 .55em;
+  letter-spacing: .08em;
+}
+.hints kbd { margin-right: .4em; }
+.crossing-hint {
+  position: absolute;
+  bottom: 5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #eee;
+  text-transform: uppercase;
+  letter-spacing: .17em;
+  font-size: clamp(11px, 1.45vh, 16px);
+  text-shadow: 0 1px 5px #000;
   pointer-events: none;
-  z-index: 50;
+  animation: emerge .26s ease-out;
 }
-
-.hud-top-left,
-.hud-top-right {
-  color: rgba(255, 255, 255, 0.3);
-  font-family: 'Georgia', serif;
-  font-size: 0.9rem;
-  letter-spacing: 0.1rem;
-  text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+.crossing-hint kbd { margin-right: 1em; background: #1116; }
+.hints kbd:last-of-type { margin-right: 1em; }
+.hints span:first-child kbd { font-size: 1.3em; min-width: 1.62em; height: 1.62em; padding: 0; }
+.utilities { gap: .6vw; }
+.utilities button { justify-content: center; width: 44px; height: 44px; color: #bebebe; }
+.utilities button:hover, .utilities button:focus-visible { color: white; filter: drop-shadow(0 0 5px #fff8); }
+.utilities svg { width: clamp(22px, 1.65vw, 32px); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+@media (max-aspect-ratio: 1/1) {
+  .choices { top: 31%; }
+  .choices h1 { width: 76vw; }
+  .choices h2 { font-size: 8.2vw; }
+  .choices nav { margin-top: 4vh; }
+  .choices nav button { min-height: 5.8vh; }
+  .menu.submenu::after { background: linear-gradient(#000b 0%, #0009 60%, transparent 80%); }
+  .submenu .choices { top: 35%; }
+  .submenu .choices nav button { font-size: 3.35vw; }
+  .controls { letter-spacing: .04em; }
 }
-
-.level-indicator {
-  color: rgba(255, 255, 255, 0.4);
+@media (pointer: coarse), (max-width: 560px) {
+  .hints { display: none; }
+  footer { justify-content: flex-end; }
 }
-
-.death-counter {
-  color: rgba(255, 255, 255, 0.25);
+@media (max-height: 520px) {
+  .choices nav { margin-top: 5vh; }
+  .choices nav button { min-height: 9vh; font-size: 3.4vh; }
+  .choices h1 { width: 67vh; }
+  .controls { margin-top: 2vh; font-size: 3vh; }
+  .controls > div { min-height: 8.5vh; }
+  footer { bottom: 1vh; }
 }
-
-/* Animations */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
+.touch { display: none; }
+@media (any-pointer: coarse) {
+  .touch {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 0 4vw max(3vh, env(safe-area-inset-bottom));
+    touch-action: none;
+    -webkit-touch-callout: none;
   }
-  to {
-    opacity: 1;
+  .touch span { flex: 1; }
+  .touch button {
+    width: clamp(48px, 9vw, 70px);
+    aspect-ratio: 1;
+    justify-content: center;
+    border-radius: 50%;
+    background: #0004;
+    color: #fffc;
+    border: 1px solid #fff6;
+    font-size: 23px;
   }
-}
-
-@keyframes titleGlow {
-  0%, 100% {
-    text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
-  }
-  50% {
-    text-shadow: 0 0 50px rgba(255, 255, 255, 0.5);
-  }
-}
-
-@keyframes deathFade {
-  from {
-    opacity: 0;
-    background: rgba(50, 0, 0, 0.9);
-  }
-  to {
-    opacity: 1;
-    background: rgba(10, 0, 0, 0.9);
-  }
-}
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-  .game-title {
-    font-size: 3rem;
-    letter-spacing: 1rem;
-  }
-
-  .start-content {
-    padding: 20px;
-  }
-
-  .controls-hint {
-    font-size: 0.8rem;
-  }
+  .touch button:active { background: #fff5; }
+  .touch button[aria-label=action] { font-size: 13px; }
+  .touch .pause-key { position: absolute; top: 4vh; right: 4vw; width: 40px; font-size: 14px; }
 }

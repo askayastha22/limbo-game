@@ -1,11 +1,10 @@
-// Physics engine for the game
+import { enterWater, surfaceAt, waterContact, type Pool } from './water';
 
 import {
   Player,
   Platform,
   PushableObject,
   InputState,
-  Vector2D,
   LevelData,
   Rope,
 } from '../types/game';
@@ -13,6 +12,9 @@ import {
   GAME_CONFIG,
   GROUND_FRICTION,
   AIR_FRICTION,
+  STEP_LENGTH,
+  JUMP_GRACE_MS,
+  JUMP_BUFFER_MS,
   PUSH_SPEED,
   ROPE_SWING_ACCEL,
   ROPE_AIR_RESISTANCE,
@@ -38,46 +40,48 @@ export function updatePlayerPhysics(
     return player;
   }
 
-  const dt = deltaTime / 16.67; // Normalize to 60fps
-  let newPlayer = { ...player };
+  const dt = deltaTime * 60 / 1000; // Normalize to 60fps
+  let newPlayer = { ...player, position: { ...player.position }, velocity: { ...player.velocity }, isGrabbing: false };
   const prevPosition = { ...player.position };
 
-  // Horizontal movement
-  let targetVelX = 0;
-  if (input.left) {
-    targetVelX = -GAME_CONFIG.playerSpeed;
-    newPlayer.facingRight = false;
-  }
-  if (input.right) {
-    targetVelX = GAME_CONFIG.playerSpeed;
-    newPlayer.facingRight = true;
-  }
-
-  // Apply acceleration
-  const acceleration = newPlayer.isGrounded ? 0.3 : 0.15;
-  newPlayer.velocity.x += (targetVelX - newPlayer.velocity.x) * acceleration * dt;
-
-  // Apply friction
-  const friction = newPlayer.isGrounded ? GROUND_FRICTION : AIR_FRICTION;
-  if (Math.abs(targetVelX) < 0.1) {
-    newPlayer.velocity.x *= Math.pow(friction, dt);
+  const direction = Number(input.right) - Number(input.left);
+  const velocity = newPlayer.velocity;
+  if (direction) {
+    newPlayer.facingRight = direction > 0;
+    const response = player.isGrounded ? .23 : .095;
+    velocity.x += (direction * GAME_CONFIG.playerSpeed - velocity.x) * (1 - (1 - response) ** dt);
+  } else {
+    // Coasting is separate from steering. In the air, releasing the keys
+    // should preserve momentum instead of applying two braking forces.
+    velocity.x *= (player.isGrounded ? GROUND_FRICTION : AIR_FRICTION) ** dt;
+    if (Math.abs(velocity.x) < .04) velocity.x = 0;
   }
 
-  // Jumping
-  if (input.jump && newPlayer.isGrounded && !newPlayer.isJumping) {
-    newPlayer.velocity.y = -GAME_CONFIG.playerJumpForce;
+  // Accept a press just before landing or just after running off an edge.
+  // Only fresh presses are buffered. Holding jump still chains jumps.
+  newPlayer.jumpHeld = input.jump;
+  newPlayer.jumpBuffer = input.jump && !player.jumpHeld
+    ? JUMP_BUFFER_MS : Math.max(0, player.jumpBuffer - deltaTime);
+  newPlayer.jumpGrace = player.isGrounded ? JUMP_GRACE_MS : Math.max(0, player.jumpGrace - deltaTime);
+  const wantsJump = (input.jump || newPlayer.jumpBuffer > 0) && newPlayer.jumpGrace > 0 && !player.isJumping;
+  // A moving platform can leave exactly enough space to stand on a crate.
+  // Wait for headroom instead of repeatedly jumping into the underside.
+  if (wantsJump && !levelData.platforms.some(p => p.type !== 'one-way'
+    && p.y + p.height === player.position.y
+    && player.position.x < p.x + p.width && player.position.x + player.width > p.x)) {
+    newPlayer.jumpGrace = 0;
+    newPlayer.jumpBuffer = 0;
+    velocity.y = -GAME_CONFIG.playerJumpForce;
     newPlayer.isJumping = true;
     newPlayer.isGrounded = false;
   }
 
-  // Release jump for variable height
-  if (!input.jump && newPlayer.velocity.y < -GAME_CONFIG.playerJumpForce * 0.5) {
-    newPlayer.velocity.y = -GAME_CONFIG.playerJumpForce * 0.5;
-  }
-
-  // Apply gravity
-  newPlayer.velocity.y += GAME_CONFIG.gravity * dt;
-  newPlayer.velocity.y = clamp(newPlayer.velocity.y, -GAME_CONFIG.maxFallSpeed, GAME_CONFIG.maxFallSpeed);
+  // For a short hop, ease out of the ascent. Taper the extra deceleration
+  // near the apex so a key release never snaps the character downward.
+  const braking = !input.jump && newPlayer.isJumping && velocity.y < 0
+    ? Math.min(.85, -velocity.y * .12) : 0;
+  velocity.y = Math.min(GAME_CONFIG.maxFallSpeed, velocity.y + (GAME_CONFIG.gravity + braking) * dt);
+  const impactSpeed = Math.max(0, velocity.y);
 
   // Update position
   newPlayer.position.x += newPlayer.velocity.x * dt;
@@ -129,12 +133,14 @@ export function updatePlayerPhysics(
   }
 
   // Update animation state
-  newPlayer.animationState = getAnimationState(newPlayer, input);
-
-  // Reset jump flag when grounded
-  if (newPlayer.isGrounded) {
-    newPlayer.isJumping = false;
+  newPlayer.position.x = clamp(newPlayer.position.x, 0, levelData.width - player.width);
+  if (newPlayer.isGrounded && player.isGrounded) {
+    newPlayer.stride += Math.abs(newPlayer.position.x - prevPosition.x) * Math.PI / STEP_LENGTH;
   }
+  const landed = newPlayer.isGrounded && !player.isGrounded;
+  newPlayer.landingTime = landed ? 0 : player.landingTime + deltaTime / 1000;
+  if (landed) newPlayer.landingSpeed = impactSpeed;
+  newPlayer.animationState = getAnimationState(newPlayer);
 
   return newPlayer;
 }
@@ -170,10 +176,7 @@ function resolveCollision(
   return newPlayer;
 }
 
-function getAnimationState(
-  player: Player,
-  input: InputState
-): Player['animationState'] {
+function getAnimationState(player: Player): Player['animationState'] {
   if (player.isDead) return 'dying';
   if (player.isGrabbing) return 'pushing';
   if (!player.isGrounded) {
@@ -190,12 +193,13 @@ export function updatePushablePhysics(
   player: Player,
   platforms: Platform[],
   input: InputState,
-  deltaTime: number
+  deltaTime: number,
+  pools: Pool[],
 ): PushableObject[] {
-  const dt = deltaTime / 16.67;
+  const dt = deltaTime * 60 / 1000;
 
   return pushables.map((pushable) => {
-    const newPushable = { ...pushable };
+    const newPushable = { ...pushable, velocity: { ...pushable.velocity } };
 
     // Check if player is pushing this object
     const playerRight = player.position.x + player.width;
@@ -222,8 +226,14 @@ export function updatePushablePhysics(
       newPushable.velocity.x *= 0.8;
     }
 
-    // Apply gravity to pushables
-    newPushable.velocity.y += GAME_CONFIG.gravity * dt;
+    // Wood floats partly submerged. Stone displaces water but still sinks.
+    const water = waterContact(pools, pushable);
+    const depth = water ? pushable.y + pushable.height - surfaceAt(water, pushable.x + pushable.width / 2) : 0;
+    const submerged = clamp(depth / pushable.height, 0, 1);
+    const lift = pushable.type === 'boulder' ? .35 : 2;
+    newPushable.velocity.y += GAME_CONFIG.gravity * (1 - submerged * lift) * dt;
+    newPushable.velocity.y *= (1 - .24 * submerged) ** dt;
+    newPushable.velocity.x *= (1 - .11 * submerged) ** dt;
     newPushable.velocity.y = clamp(newPushable.velocity.y, -20, 20);
 
     // Update position
@@ -256,6 +266,7 @@ export function updatePushablePhysics(
       }
     }
 
+    enterWater(pools, newPushable, newPushable.velocity, !!water);
     return newPushable;
   });
 }
@@ -264,7 +275,7 @@ export function updateMovingPlatforms(
   platforms: Platform[],
   deltaTime: number
 ): Platform[] {
-  const dt = deltaTime / 16.67;
+  const dt = deltaTime * 60 / 1000;
 
   return platforms.map((platform) => {
     if (platform.type !== 'moving' || !platform.movingConfig) {
@@ -289,12 +300,13 @@ export function updateMovingPlatforms(
 
     // Move vertically
     if (config.startY !== config.endY) {
-      newPlatform.y += config.speed * config.currentDirection * dt;
+      const direction = Math.sign(config.endY - config.startY);
+      newPlatform.y += direction * config.speed * config.currentDirection * dt;
 
-      if (newPlatform.y >= config.endY) {
+      if (direction * (newPlatform.y - config.endY) >= 0) {
         newPlatform.y = config.endY;
         newPlatform.movingConfig!.currentDirection = -1;
-      } else if (newPlatform.y <= config.startY) {
+      } else if (direction * (newPlatform.y - config.startY) <= 0) {
         newPlatform.y = config.startY;
         newPlatform.movingConfig!.currentDirection = 1;
       }
@@ -309,12 +321,12 @@ export function updateIdleRopePhysics(
   rope: Rope,
   deltaTime: number
 ): Rope {
-  const dt = deltaTime / 16.67;
+  const dt = deltaTime * 60 / 1000;
   const newRope = { ...rope };
 
   // Apply pendulum physics to swing rope back to vertical
   // Gravity creates a restoring force proportional to sin(angle)
-  const gravityEffect = 0.003; // Gentle restoring force
+  const gravityEffect = GAME_CONFIG.gravity / rope.length;
   const damping = 0.98; // Air resistance
 
   // Angular acceleration from gravity (pendulum equation: a = -g/L * sin(theta))
@@ -349,16 +361,16 @@ export function updateRopePhysics(
     return { rope, player };
   }
 
-  const dt = deltaTime / 16.67;
+  const dt = deltaTime * 60 / 1000;
   const newRope = { ...rope };
-  let newPlayer = { ...player };
+  const newPlayer = { ...player, position: { ...player.position }, velocity: { ...player.velocity } };
 
   // Get player center position
   let playerCenterX = newPlayer.position.x + newPlayer.width / 2;
   let playerCenterY = newPlayer.position.y + newPlayer.height / 2;
 
   // Step 1: Apply world gravity to velocity
-  newPlayer.velocity.y += GAME_CONFIG.gravity * dt * 0.8; // Slightly reduced for better feel
+  newPlayer.velocity.y += GAME_CONFIG.gravity * dt;
 
   // Step 2: Apply player input as tangent force (perpendicular to rope)
   // Calculate current rope direction
@@ -445,8 +457,8 @@ export function updateRopePhysics(
   const finalRopeVecY = playerCenterY - rope.anchorY;
   newRope.angle = Math.atan2(finalRopeVecX, finalRopeVecY);
 
-  // Store angular velocity for rendering (approximate from position change)
-  newRope.angularVelocity = newPlayer.velocity.x * 0.01;
+  // Continue at the same angular speed when the player lets go.
+  newRope.angularVelocity = (newRope.angle - rope.angle) / dt;
 
   // Update player position from center
   newPlayer.position.x = playerCenterX - newPlayer.width / 2;
@@ -454,6 +466,7 @@ export function updateRopePhysics(
 
   // Update animation state
   newPlayer.animationState = 'swinging';
+  newPlayer.jumpHeld = input.jump;
   newPlayer.isGrounded = false;
   newPlayer.isJumping = false;
 
@@ -473,12 +486,13 @@ export function checkRopeGrab(
     const cooldown = Math.max(0, player.ropeGrabCooldown - 1);
 
     // Only allow release after cooldown expires (prevents accidental immediate release)
-    if (input.jump && cooldown === 0) {
+    if (input.jump && !player.jumpHeld && cooldown === 0) {
       // Release from rope - keep natural momentum, just add a small upward boost
-      const newPlayer = { ...player };
+      const newPlayer = { ...player, velocity: { ...player.velocity } };
       newPlayer.isOnRope = false;
       newPlayer.attachedRopeId = null;
-      newPlayer.ropeGrabCooldown = 0;
+      newPlayer.ropeGrabCooldown = 12;
+      newPlayer.jumpHeld = true;
       // Add a small jump impulse (not a multiplier) for controlled release
       newPlayer.velocity.y = Math.min(newPlayer.velocity.y - 5, -3);
       newPlayer.isJumping = true;
@@ -490,6 +504,10 @@ export function checkRopeGrab(
       return { player: { ...player, ropeGrabCooldown: cooldown }, ropes };
     }
     return { player, ropes };
+  }
+
+  if (player.ropeGrabCooldown > 0) {
+    return { player: { ...player, ropeGrabCooldown: player.ropeGrabCooldown - 1 }, ropes };
   }
 
   // Check for rope grab (action button while in air or jumping)
@@ -530,6 +548,8 @@ export function checkRopeGrab(
       // Attach to rope
       const newPlayer = { ...player };
       newPlayer.isOnRope = true;
+      newPlayer.jumpGrace = 0;
+      newPlayer.jumpBuffer = 0;
       newPlayer.attachedRopeId = rope.id;
       newPlayer.isGrounded = false;
       newPlayer.isJumping = false;

@@ -1,9 +1,11 @@
 // Level 2 - The Factory (Introducing mechanical puzzles)
 
+import { spikeBed } from '../game/spikes';
 import { LevelData } from '../types/game';
 
 export const level2: LevelData = {
   id: 'level-2',
+  theme: 'factory',
   name: 'The Abandoned Factory',
   width: 5000,
   height: 720,
@@ -147,9 +149,9 @@ export const level2: LevelData = {
     },
 
     // Spikes
-    { id: 'spike-5', x: 3700, y: 600, width: 100, height: 20, type: 'spike', isActive: true },
-    { id: 'spike-6', x: 3850, y: 600, width: 100, height: 20, type: 'spike', isActive: true },
-    { id: 'spike-7', x: 4100, y: 600, width: 80, height: 20, type: 'spike', isActive: true },
+    spikeBed('spike-5', 3700, 620, 100, 'steel'),
+    spikeBed('spike-6', 3850, 620, 100, 'steel', true),
+    spikeBed('spike-7', 4100, 620, 80, 'steel'),
   ],
 
   pushableObjects: [
@@ -204,7 +206,7 @@ export const level2: LevelData = {
     {
       id: 'switch-3',
       x: 3050,
-      y: 590,
+      y: 610,
       width: 80,
       height: 10,
       type: 'pressurePlate',
@@ -220,9 +222,9 @@ export const level2: LevelData = {
 
   checkpoints: [
     { id: 'cp-4', x: 1050, y: 570, width: 40, height: 50, isActivated: false },
-    { id: 'cp-5', x: 1750, y: 170, width: 40, height: 50, isActivated: false },
+    { id: 'cp-5', x: 1695, y: 170, width: 40, height: 50, isActivated: false },
     { id: 'cp-6', x: 2650, y: 570, width: 40, height: 50, isActivated: false },
-    { id: 'cp-7', x: 3550, y: 570, width: 40, height: 50, isActivated: false },
+    { id: 'cp-7', x: 3605, y: 570, width: 40, height: 50, isActivated: false },
   ],
 
   exitZone: { x: 4700, y: 210, width: 100, height: 50 },
